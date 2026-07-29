@@ -1,5 +1,7 @@
 #include <ctype.h>
 #include <dirent.h>
+#include <math.h>
+#include <md5.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -48,6 +50,7 @@ void get_filenames_in_cwd(char **files_list) {
       i++;
     }
   }
+  closedir(dir);
 }
 
 // estimate a roughly safe buffer size for sounds.json file
@@ -135,10 +138,17 @@ void clean_song_label(char *label) {
 }
 
 // applies clean_song_labels() on a file names array while also renaming files
-void clean_song_labels(char **filenames, int file_count) {
+void clean_song_labels(char **filenames, int file_count, char *packname) {
   for (int i = 0; i < file_count; i++) {
     char *old_name = strdup(filenames[i]);
     clean_song_label(filenames[i]);
+
+    char *label_with_prefix = malloc(strlen(packname) + strlen(filenames[i]) +
+                                     (int)log(i + 1) + 1 + 2);
+
+    sprintf(label_with_prefix, "%s.%d.%s", packname, i + 1, filenames[i]);
+    filenames[i] = label_with_prefix;
+
     char filename_with_ext[strlen(filenames[i]) + 4];
     strcpy(filename_with_ext, filenames[i]);
     strcat(filename_with_ext, ".ogg");
@@ -147,7 +157,7 @@ void clean_song_labels(char **filenames, int file_count) {
 }
 
 // creates sounds.json file
-void write_sonnds_json() {
+void write_sonnds_json(char *packname) {
 
   chdir("assets/minecraft/sounds/records/");
 
@@ -155,7 +165,7 @@ void write_sonnds_json() {
   char *song_labels[songs_count];
 
   get_filenames_in_cwd(song_labels);
-  clean_song_labels(song_labels, songs_count);
+  clean_song_labels(song_labels, songs_count, packname);
 
   chdir("../..");
 
@@ -207,6 +217,7 @@ int zip_resource_pack(char *pack_name) {
 }
 
 int main(int argc, char **argv) {
+
   char *URL = argv[2];
 
   struct MusicPack pack = {argv[1], DEFAULT_DESCRIPTION};
@@ -226,7 +237,7 @@ int main(int argc, char **argv) {
 
   download_songs(URL);
 
-  write_sonnds_json();
+  write_sonnds_json(pack.name);
 
   zip_resource_pack(pack.name);
 
